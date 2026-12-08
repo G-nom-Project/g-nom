@@ -13,7 +13,7 @@ use Illuminate\Support\Str;
 trait DispatchesTrackableJobs
 {
     /**
-     * Create a trackable job WITHOUT dispatching it.
+     * Create a trackable job
      */
     protected function makeTrackableJob(
         string $jobClass,
@@ -50,7 +50,7 @@ trait DispatchesTrackableJobs
     }
 
     /**
-     * Dispatch a single trackable job (your original behavior).
+     * Dispatch a single trackable job
      */
     public function dispatchTrackable(
         string $jobClass,

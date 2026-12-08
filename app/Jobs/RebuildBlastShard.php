@@ -51,7 +51,8 @@ class RebuildBlastShard extends TrackableJob implements ShouldBeUnique, ShouldQu
 
             Log::info('Rebuilding BLAST database shard for '.$assembly_paths);
 
-            $result = Process::run("zcat $assembly_paths | makeblastdb -title 'G-nom Shard $this->shardID' -dbtype nucl -out {$vault->path('blast/shards/shard_'.$this->shardID)}");
+            // 10 minute timeout
+            $result = Process::timeout(600)->run("zcat $assembly_paths | makeblastdb -title 'G-nom Shard $this->shardID' -dbtype nucl -out {$vault->path('blast/shards/shard_'.$this->shardID)}");
             if ($result->failed()) {
                 Log::critical('Failed to build BLAST DB shard: '.$result->errorOutput());
                 $this->fail('Failed to build BLAST DB shard');

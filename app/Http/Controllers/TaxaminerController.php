@@ -223,7 +223,6 @@ class TaxaminerController extends Controller
         $request->validate([
             'archive' => 'required|file',
             'assemblyID' => 'required|integer|exists:assemblies,id', // Ensure assembly exists
-            'taxonID' => 'required|integer|exists:taxa,ncbiTaxonID', // Ensure taxon ID exists
             'name' => 'required|string|max:255',
         ]);
 
@@ -231,6 +230,7 @@ class TaxaminerController extends Controller
         $assemblyID = $request->input('assemblyID');
         $assembly = Assembly::where('id', $assemblyID)->first();
         $this->authorize('update', $assembly);
+        $taxonID = $assembly->taxon->ncbiTaxonID;
 
         // Store in upload directory
         $file = $request->file('archive');
@@ -240,7 +240,6 @@ class TaxaminerController extends Controller
         // Store the file with a unique name and the original extension
         $path = $file->storeAs('uploads', $uniqueName.'.'.$originalExtension);
         $assemblyID = $request->input('assemblyID');
-        $taxonID = $request->input('taxonID');
         $name = $request->input('name');
         $user = Auth::user();
 
@@ -261,6 +260,7 @@ class TaxaminerController extends Controller
         return response()->json([
             'message' => 'Taxaminer Import started',
             'path' => $path,
+            'jobID' => $job->id,
         ]);
     }
 
@@ -281,6 +281,7 @@ class TaxaminerController extends Controller
 
         Log::info("Deleted taXaminer Analysis {$id} for {$assembly->id}");
         Cache::forget('analyses_count');
+
         return redirect("/taxa/{$assembly->taxon_ncbiTaxonID}/{$assembly->id}/edit");
     }
 }

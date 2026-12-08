@@ -2,14 +2,14 @@
 
 namespace App\Jobs;
 
+use App\Jobs\Base\TrackableJob;
 use App\Models\genomicMapping;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Storage;
 
-class ImportMapping implements ShouldQueue
+class ImportMapping extends TrackableJob
 {
     use Queueable;
 
@@ -28,9 +28,10 @@ class ImportMapping implements ShouldQueue
     /**
      * Create a new job instance.
      */
-    public function __construct(string $filepath, string $extension, int $assemblyID, int $taxonID, string $name, $user)
+    public function __construct(int $userJobId, string $filepath, string $extension, int $assemblyID, int $taxonID, string $name, $user)
     {
         //
+        parent::__construct($userJobId);
         $this->filepath = $filepath;
         $this->assemblyID = $assemblyID;
         $this->taxonID = $taxonID;
@@ -47,6 +48,7 @@ class ImportMapping implements ShouldQueue
     public function handle(): void
     {
         //
+        $this->markRunning();
         $mapping = new genomicMapping;
         $mapping->assembly_id = $this->assemblyID;
         $mapping->name = $this->name;
@@ -75,7 +77,7 @@ class ImportMapping implements ShouldQueue
         }
 
         $this->prepareJBrowse($targetPath);
-
+        $this->markCompleted();
     }
 
     public function prepareJBrowse(string $path): void

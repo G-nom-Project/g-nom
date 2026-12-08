@@ -15,13 +15,13 @@ use Illuminate\Support\Str;
 class WiggleTrackController extends Controller
 {
     use DispatchesTrackableJobs;
+
     //
     public function importWiggleTrack(Request $request)
     {
         $request->validate([
             'wiggle' => 'required|file|mimetypes:application/octet-stream',
             'assemblyID' => 'required|integer|exists:assemblies,id', // Ensure assembly exists
-            'taxonID' => 'required|integer|exists:taxa,ncbiTaxonID', // Ensure taxon ID exists
             'name' => 'required|string|max:255',
         ]);
 
@@ -29,6 +29,7 @@ class WiggleTrackController extends Controller
         $assemblyID = $request->input('assemblyID');
         $assembly = Assembly::where('id', $assemblyID)->first();
         $this->authorize('update', $assembly);
+        $taxonID = $assembly->taxon->ncbiTaxonID;
 
         // Store in upload directory
         $file = $request->file('wiggle');
@@ -37,8 +38,6 @@ class WiggleTrackController extends Controller
 
         // Store the file with a unique name and the original extension
         $path = $file->storeAs('uploads', $uniqueName.'.'.$originalExtension);
-
-        $taxonID = $request->input('taxonID');
         $name = $request->input('name');
         $user = Auth::user();
 
