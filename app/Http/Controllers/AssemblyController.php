@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Jobs\Concerns\DispatchesTrackableJobs;
 use App\Jobs\ImportAnnotation;
-use App\Jobs\ImportMapping;
 use App\Jobs\ImportRepeatmasker;
 use App\Models\Assembly;
 use App\Models\BuscoAnalysis;
@@ -27,7 +26,6 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
-use RuntimeException;
 
 class AssemblyController extends Controller
 {
@@ -157,10 +155,11 @@ class AssemblyController extends Controller
         ]);
     }
 
-    public function browser($id=null): Response
+    public function browser($id = null): Response
     {
-        if (!$id) {
+        if (! $id) {
             $assemblies = Assembly::query()->visibleTo(Auth()->user())->get();
+
             // Pass the data to the Inertia component
             return Inertia::render('BrowserSelection', [
                 'assemblies' => $assemblies,
@@ -226,7 +225,6 @@ class AssemblyController extends Controller
         $request->validate([
             'annotation' => 'required|file|mimetypes:text/plain,text/x-gff',
             'assemblyID' => 'required|integer|exists:assemblies,id', // Ensure assembly exists
-            'taxonID' => 'required|integer|exists:taxa,ncbiTaxonID', // Ensure taxon ID exists
             'name' => 'required|string|max:255',
         ]);
 
@@ -243,7 +241,7 @@ class AssemblyController extends Controller
         // Store the file with a unique name and the original extension
         $path = $file->storeAs('uploads', $uniqueName.'.'.$originalExtension);
 
-        $taxonID = $request->input('taxonID');
+        $taxonID = $assembly->taxon->ncbiTaxonID;
         $name = $request->input('name');
         $user = Auth::user();
 
@@ -256,7 +254,7 @@ class AssemblyController extends Controller
         $job = $this->dispatchTrackable('App\Jobs\ImportAnnotation', payload: [$path, $assemblyID, $taxonID, $name], queue: 'long');
 
         return response()->json([
-            'message' => 'Assembly imported successfully.',
+            'message' => 'Assembly uploaded successfully.',
             'jobID' => $job->id,
             'jobUser' => $job->user->name,
         ]);
@@ -267,7 +265,6 @@ class AssemblyController extends Controller
         $request->validate([
             'mapping' => 'required|file',
             'assemblyID' => 'required|integer|exists:assemblies,id', // Ensure assembly exists
-            'taxonID' => 'required|integer|exists:taxa,ncbiTaxonID', // Ensure taxon ID exists
             'name' => 'required|string|max:255',
         ]);
 
@@ -283,7 +280,7 @@ class AssemblyController extends Controller
 
         // Store the file with a unique name and the original extension
         $path = $file->storeAs('uploads', $uniqueName.'.'.$originalExtension);
-        $taxonID = $request->input('taxonID');
+        $taxonID = $assembly->taxon->ncbiTaxonID;
         $name = $request->input('name');
         $user = Auth::user();
 
@@ -293,11 +290,12 @@ class AssemblyController extends Controller
 
         Log::info('Dispatching Mapping Import Job');
         // Handle files and database entry
-        ImportMapping::dispatch($path, $originalExtension, $assemblyID, $taxonID, $name, $user);
+        $job = $this->dispatchTrackable('App\Jobs\ImportMapping', payload: [$path, $originalExtension, $assemblyID, $taxonID, $name, $user]);
 
         return response()->json([
             'message' => 'Assembly imported successfully.',
             'path' => $path,
+            'jobID' => $job->id,
         ]);
     }
 
@@ -306,7 +304,6 @@ class AssemblyController extends Controller
         $request->validate([
             'summary' => 'required|file',
             'assemblyID' => 'required|integer|exists:assemblies,id', // Ensure assembly exists
-            'taxonID' => 'required|integer|exists:taxa,ncbiTaxonID', // Ensure taxon ID exists
             'name' => 'required|string|max:255',
         ]);
 
@@ -323,7 +320,7 @@ class AssemblyController extends Controller
         // Store the file with a unique name and the original extension
         $path = $file->storeAs('uploads', $uniqueName.'.'.$originalExtension);
         $assemblyID = $request->input('assemblyID');
-        $taxonID = $request->input('taxonID');
+        $taxonID = $assembly->taxon->ncbiTaxonID;
         $name = $request->input('name');
         $user = Auth::user();
 
@@ -346,11 +343,10 @@ class AssemblyController extends Controller
         $request->validate([
             'summary' => 'required|file',
             'assemblyID' => 'required|integer|exists:assemblies,id', // Ensure assembly exists
-            'taxonID' => 'required|integer|exists:taxa,ncbiTaxonID', // Ensure taxon ID exists
             'name' => 'required|string|max:255',
         ]);
 
-        // Enforce assembly policy on BUSCO imports
+        // Enforce assembly policy on fCat imports
         $assemblyID = $request->input('assemblyID');
         $assembly = Assembly::where('id', $assemblyID)->first();
         $this->authorize('update', $assembly);
@@ -363,7 +359,7 @@ class AssemblyController extends Controller
         // Store the file with a unique name and the original extension
         $path = $file->storeAs('uploads', $uniqueName.'.'.$originalExtension);
         $assemblyID = $request->input('assemblyID');
-        $taxonID = $request->input('taxonID');
+        $taxonID = $assembly->taxon->ncbiTaxonID;
         $name = $request->input('name');
         $user = Auth::user();
 
@@ -387,7 +383,6 @@ class AssemblyController extends Controller
             'summary' => 'required|file',
             'out' => 'required|file',
             'assemblyID' => 'required|integer|exists:assemblies,id', // Ensure assembly exists
-            'taxonID' => 'required|integer|exists:taxa,ncbiTaxonID', // Ensure taxon ID exists
         ]);
 
         // Enforce assembly policy on RepeatMasker imports
@@ -405,7 +400,7 @@ class AssemblyController extends Controller
         $path = $file->storeAs('uploads', $uniqueName.'.out');
 
         $assemblyID = $request->input('assemblyID');
-        $taxonID = $request->input('taxonID');
+        $taxonID = $assembly->taxon->ncbiTaxonID;
         $user = Auth::user();
 
         if ($user) {
@@ -414,7 +409,7 @@ class AssemblyController extends Controller
 
         Log::info('Dispatching Repeatmasker Import Job @ '.$path);
         // Handle files and database entry
-        $this->dispatchTrackableChain([
+        $models = $this->dispatchTrackableChain([
             [
                 'class' => ImportRepeatmasker::class,
                 'payload' => ["uploads/$uniqueName", $assemblyID, $taxonID],
@@ -427,6 +422,7 @@ class AssemblyController extends Controller
 
         return response()->json([
             'message' => 'Upload successful. Dispatching RepeatMasker Import Job',
+            'jobID' => $models[0]->id,
         ]);
     }
 
@@ -564,7 +560,6 @@ class AssemblyController extends Controller
         $request->validate([
             'file' => 'required|file|mimes:txt,tab',
             'assemblyID' => 'required|integer|exists:assemblies,id', // Ensure assembly exists
-            'taxonID' => 'required|integer|exists:taxa,ncbiTaxonID', // Ensure taxon ID exists
         ]);
 
         // Enforce assembly policy
@@ -586,50 +581,13 @@ class AssemblyController extends Controller
             $user->notify(new UploadComplete($path));
         }
 
-        $handle = fopen($local->path($path), 'r');
-        if ($handle === false) {
-            throw new RuntimeException('Could not open coverage file!');
-        }
-
-        while (($line = fgets($handle)) !== false) {
-            if ($line[0] === '#') {
-                continue;
-            }
-
-            $fields = preg_split('/\s+/', trim($line));
-            if (count($fields) < 4) {
-                continue;
-            }
-
-            $value = (float) $fields[3];
-
-            if (! isset($counts[$value])) {
-                $counts[$value] = 0;
-            }
-
-            $counts[$value]++;
-        }
-
-        fclose($handle);
-
-        // Sort buckets
-        ksort($counts, SORT_NUMERIC);
-        // Split into two arrays
-        $buckets = [];
-        $frequencies = [];
-
-        foreach ($counts as $bucket => $count) {
-            $buckets[] = (float) $bucket;
-            $frequencies[] = $count;
-        }
-
-        $assembly->coverage = ['buckets' => $buckets, 'frequencies' => $frequencies];
-        $assembly->save();
+        Log::info('Dispatching BUSCO Import Job @ '.$path);
+        // Handle files and database entry
+        $job = $this->dispatchTrackable('\App\Jobs\ImportCoverage', payload: [$path, $assemblyID, $user], queue: 'default');
 
         return response()->json([
-            'message' => 'Coverage information uploaded successfully.',
-            'buckets' => $buckets,
-            'frequencies' => $frequencies,
+            'message' => 'Coverage upload complete. Dispatching import Job.',
+            'jobID' => $job->id,
         ]);
     }
 }

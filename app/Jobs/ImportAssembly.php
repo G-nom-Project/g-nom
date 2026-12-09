@@ -115,7 +115,7 @@ class ImportAssembly extends TrackableJob
         }
 
         $snail_success = $this->parseSnailPlot($targetPath, "taxa/{$this->taxonID}/{$assemblyId}/snail.json");
-        if (!$snail_success) {
+        if (! $snail_success) {
             $this->fail('Failed while assessing assembly stats for snail plot');
         }
 

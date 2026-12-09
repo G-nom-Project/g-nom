@@ -65,7 +65,7 @@ class JobController extends Controller
 
     public function createBLAST(Request $request)
     {
-        if (!app(ApplicationModeService::class)->isBlastEnabled()) {
+        if (! app(ApplicationModeService::class)->isBlastEnabled()) {
             abort(503, 'BLAST is disabled on this instance');
         }
 
@@ -77,7 +77,7 @@ class JobController extends Controller
 
     public function dispatchBLAST(Request $request)
     {
-        if (!app(ApplicationModeService::class)->isBlastEnabled()) {
+        if (! app(ApplicationModeService::class)->isBlastEnabled()) {
             abort(503, 'BLAST is disabled on this instance');
         }
 
@@ -88,6 +88,14 @@ class JobController extends Controller
         $this->dispatchTrackable('App\Jobs\SingleBlastQuery', payload: [$request->input('query'), $user->id]);
 
         return $this->index();
+    }
+
+    public function status(Request $request, int $id)
+    {
+        $user = auth()->user();
+        $job = $user->jobs()->find($id);
+
+        return response()->json($job);
     }
 
     public function map_job_to_assembly(Request $request, int $id)

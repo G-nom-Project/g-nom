@@ -13,7 +13,7 @@ class RebuildTaxaDatabase extends Command implements Isolatable
      *
      * @var string
      */
-    protected $signature = 'app:rebuild-taxa-database {taxdmp-url : URL to fetch taxdmp.tar.gz file. Usually https://ftp.ncbi.nlm.nih.gov/pub/taxonomy/new_taxdump/new_taxdump.tar.gz}';
+    protected $signature = 'core:rebuild-taxa-database {taxdmp-url : URL to fetch taxdmp.tar.gz file. Usually https://ftp.ncbi.nlm.nih.gov/pub/taxonomy/new_taxdump/new_taxdump.tar.gz}';
 
     /**
      * The console command description.

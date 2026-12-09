@@ -103,6 +103,7 @@ class ImportFcat extends TrackableJob
         fclose($handle);
         $analysis->save();
         Cache::forget('avg_fcat');
+
         return $analysis;
     }
 
